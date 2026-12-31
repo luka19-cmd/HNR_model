@@ -75,7 +75,6 @@
         const languageSelect = document.getElementById('language-select');
         if (languageSelect) {
             languageSelect.value = initialLanguage;
-            console.log(`Set language dropdown value to: ${languageSelect.value}`); 
         } else {
             console.error("Could not find the language select dropdown element!");
         }
@@ -83,7 +82,6 @@
         // --- Translate Page Content ---
         try {
             await translatePage(initialLanguage); 
-            console.log(`translatePage completed for: ${initialLanguage}`); 
         } catch (error) {
              console.error(`Error during initial translatePage(${initialLanguage}):`, error);
         }
@@ -109,7 +107,6 @@
         // Add listener for the Calculate button
         document.getElementById("calculateButton").addEventListener("click", () => {
             const inputData = collectInputData();
-            console.log("DEBUGGING INPUT DATA:", inputData);
             const validationResult = validateInputData(inputData);
     
             if (!validationResult.isValid) {
@@ -470,7 +467,6 @@
             useFramingham,
             useAscvd
         };
-        console.log(inputData);
         return inputData;
     }
 
@@ -599,6 +595,12 @@
         }
     }
 
+    function escapeHTML(value) {
+        const element = document.createElement("div");
+        element.textContent = value;
+        return element.innerHTML;
+    }
+
     function updateSummaryTab(inputData, cacResults = {}, riskResults = {}) {
         const summaryContent = document.getElementById("summary-content");
 
@@ -654,7 +656,7 @@
                     <h2>${translateText("summary.followup_measurement")}</h2>
                     <div class="row">
                         <p>${translateText("summary.age_at_followup")} <span>${inputData.age_t2 || "N/A"}</span></p>
-                        <p>${translateText("summary.cac_score_at_followup")} <span>${inputData.cac_t2 || "N/A"}</span></p>
+                        <p>${translateText("summary.cac_score_at_followup")} <span>${inputData.cac_t2 ?? "N/A"}</span></p>
                     </div>
                 </div>
             `
@@ -703,12 +705,12 @@
                 <div class="section">
                     <h2>${translateText("summary.initial_measurement")}</h2>
                     <div class="row">
-                        <p>${translateText("summary.patient_id")} <span>${inputData.patient_name || "N/A"}</span></p>
+                        <p>${translateText("summary.patient_id")} <span>${escapeHTML(inputData.patient_name || "N/A")}</span></p>
                         <p>${translateText("summary.gender")} <span>${translateGender(inputData.gender)}</span></p>
                     </div>
                     <div class="row">
                         <p>${translateText("summary.initial_age")}  <span>${inputData.current_age || "N/A"}</span></p>
-                        <p>${translateText("summary.initial_cac")}  <span>${inputData.current_CAC || "N/A"}</span></p>
+                        <p>${translateText("summary.initial_cac")}  <span>${inputData.current_CAC ?? "N/A"}</span></p>
                     </div>
                 </div>
         
@@ -952,6 +954,7 @@ function updateCholesterolRangeInstructions() {
 
     function createResetButton() {
         const button = document.createElement("button");
+        button.type = "button";
         button.textContent = "Reset Form";
         button.className = "reset-button";
         return button;
@@ -961,7 +964,22 @@ function updateCholesterolRangeInstructions() {
         const form = document.getElementById("cacForm");
         form.reset();
         hideSections();
+        clearResults();
         disablePredictionTabs();
+    }
+
+    function clearResults() {
+        ["summary-content", "cac-chart", "age-chart"].forEach((id) => {
+            document.getElementById(id).innerHTML = "";
+        });
+        ["ascvd-risk", "framingham-risk", "framingham-interpretation"].forEach((id) => {
+            document.getElementById(id).textContent = "--";
+        });
+        ["interactive_age_t1", "interactive_cac_t0", "interactive_age_t2", "interactive_cac_t2"].forEach((id) => {
+            document.getElementById(id).value = "";
+        });
+        document.getElementById("interactive_second_measurement").checked = false;
+        document.getElementById("interactive_second_measurement_section").style.display = "none";
     }
 
     function hideSections() {
@@ -973,6 +991,9 @@ function updateCholesterolRangeInstructions() {
     function disablePredictionTabs() {
         document.querySelector('.tab-btn[data-tab="predict-cac"]').disabled = true;
         document.querySelector('.tab-btn[data-tab="predict-age"]').disabled = true;
+        document.querySelector('.tab-btn[data-tab="predict-ascvd"]').disabled = true;
+        document.querySelector('.tab-btn[data-tab="predict-framingham"]').disabled = true;
+        document.querySelector('.tab-btn[data-tab="summary"]').disabled = true;
         document.querySelector('.tab-btn[data-tab="details"]').click();
     }
 
@@ -1029,7 +1050,7 @@ function updateCholesterolRangeInstructions() {
             link.download = filename;
             link.click();
         };
-        img.src = "data:image/svg+xml;base64," + btoa(svgString);
+        img.src = "data:image/svg+xml;charset=utf-8," + encodeURIComponent(svgString);
     }
 
     function downloadSVG(svgElement, filename) {
