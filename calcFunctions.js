@@ -66,50 +66,117 @@ function calculateCACScore(age, percentile, gender) {
     return Math.exp(estLnCAC1) - 1;
 }
 
+// Function to get the coarse quantile table based on gender
+function getCoarseQuantiles(gender) {
+    const normGender = normalizeGender(gender);
+    if (normGender === 'male') {
+        return [
+            { q: 0.125, intercept: 0.000, beta: 0.000 },
+            { q: 0.175, intercept: -4.674, beta: 0.095 },
+            { q: 0.225, intercept: -6.675, beta: 0.139 },
+            { q: 0.275, intercept: -7.558, beta: 0.161 },
+            { q: 0.325, intercept: -7.991, beta: 0.174 },
+            { q: 0.375, intercept: -7.862, beta: 0.178 },
+            { q: 0.425, intercept: -6.931, beta: 0.169 },
+            { q: 0.475, intercept: -5.947, beta: 0.158 },
+            { q: 0.525, intercept: -5.239, beta: 0.151 },
+            { q: 0.575, intercept: -4.006, beta: 0.136 },
+            { q: 0.625, intercept: -3.122, beta: 0.126 },
+            { q: 0.675, intercept: -1.861, beta: 0.111 },
+            { q: 0.725, intercept: -1.017, beta: 0.101 },
+            { q: 0.775, intercept: -0.359, beta: 0.096 },
+            { q: 0.825, intercept: 0.581, beta: 0.085 },
+            { q: 0.875, intercept: 1.317, beta: 0.079 },
+            { q: 0.925, intercept: 1.717, beta: 0.080 },
+            { q: 0.975, intercept: 4.358, beta: 0.048 }
+        ];
+    } else if (normGender === 'female') {
+        return [
+            { q: 0.375, intercept: 0.000, beta: 0.000 },
+            { q: 0.425, intercept: -2.721, beta: 0.056 },
+            { q: 0.475, intercept: -4.571, beta: 0.093 },
+            { q: 0.525, intercept: -5.711, beta: 0.119 },
+            { q: 0.575, intercept: -7.019, beta: 0.146 },
+            { q: 0.625, intercept: -7.616, beta: 0.162 },
+            { q: 0.675, intercept: -8.143, beta: 0.177 },
+            { q: 0.725, intercept: -8.460, beta: 0.188 },
+            { q: 0.775, intercept: -7.229, beta: 0.175 },
+            { q: 0.825, intercept: -5.827, beta: 0.160 },
+            { q: 0.875, intercept: -4.299, beta: 0.144 },
+            { q: 0.925, intercept: -2.891, beta: 0.132 },
+            { q: 0.975, intercept: -0.216, beta: 0.103 }
+        ];
+    } else {
+        throw new Error("Gender must be 'male' or 'female'.");
+    }
+}
+
+// Function to find the coarse quantile closest to the measured CAC score
+function findCoarseQuantile(age, lnCAC1, gender) {
+    let closest = null;
+    let smallestDifference = Infinity;
+
+    getCoarseQuantiles(gender).forEach(({ q, intercept, beta }) => {
+        const difference = Math.abs(intercept + beta * age - lnCAC1);
+        if (difference < smallestDifference) {
+            smallestDifference = difference;
+            closest = q;
+        }
+    });
+
+    return closest;
+}
+
 // Calculate current percentile based on CAC score
-function calculatePercentile(age, CAC, gender, percentileGuess = 0.6) {
+function calculatePercentile(age, CAC, gender) {
 
     const normGender = normalizeGender(gender);
     const lnCAC1 = Math.log(CAC + 1);
+    const coarseQuantile = findCoarseQuantile(age, lnCAC1, normGender);
+    let a0, a1, a2, guess;
 
-    function equation(P) {
-        P = Math.max(0.0001, Math.min(P, 1));
+    if (normGender === 'male') {
+        let a = 152.9879400;
+        let b = -235.7564940;
+        let c = 86.3033953;
+        let f = -1.97467373;
+        let g = 3.27868572;
+        let h = -1.25272424;
 
-        if (normGender === 'male') {
-            let a = 152.9879400;
-            let b = -235.7564940;
-            let c = 86.3033953;
-            let f = -1.97467373;
-            let g = 3.27868572;
-            let h = -1.25272424;
+        a0 = a + f * age;
+        a1 = b + g * age;
+        a2 = c + h * age;
+        guess = Math.pow(coarseQuantile, -0.25);
+    } else {
+        let a = 32.1097384;
+        let d = -118.6890870;
+        let e = 87.7010079;
+        let f = -0.55171148;
+        let j = 1.99858374;
+        let k = -1.36557266;
 
-            let a0 = a + f * age;
-            let a1 = b + g * age;
-            let a2 = c + h * age;
-
-            const estLnCAC1 = a0 + a1 / Math.pow(P, 0.25) + a2 / Math.pow(P, 0.5);
-            return estLnCAC1 - lnCAC1;
-        } else if (normGender === 'female') {
-            let a = 32.1097384;
-            let d = -118.6890870;
-            let e = 87.7010079;
-            let f = -0.55171148;
-            let j = 1.99858374;
-            let k = -1.36557266;
-
-            let a0 = a + f * age;
-            let a1 = d + j * age;
-            let a2 = e + k * age;
-
-            const estLnCAC1 = a0 + a1 * P + a2 * Math.pow(P, 2);
-            return estLnCAC1 - lnCAC1;
-        } else {
-            throw new Error("Gender must be 'male' or 'female'.");
-        }
+        a0 = a + f * age;
+        a1 = d + j * age;
+        a2 = e + k * age;
+        guess = coarseQuantile;
     }
 
-    const solution = fsolve(equation, percentileGuess);
-    return Math.max(0.0, Math.min(solution, 1.0));
+    function equation(u) {
+        return a0 + a1 * u + a2 * Math.pow(u, 2) - lnCAC1;
+    }
+
+    const solution = fsolve(equation, guess);
+
+    if (solution === null) {
+        return coarseQuantile === 0.975 ? 1.0 : coarseQuantile;
+    }
+
+    const percentiles = [solution, -a1 / a2 - solution]
+        .filter(u => u > 0)
+        .map(u => normGender === 'male' ? Math.pow(u, -4) : u)
+        .sort((p1, p2) => Math.abs(p1 - coarseQuantile) - Math.abs(p2 - coarseQuantile));
+
+    return percentiles.length > 0 ? Math.min(percentiles[0], 1.0) : coarseQuantile;
 }
 
 // Function to determine progression category
@@ -126,34 +193,29 @@ function determineProgressionCategory(currentPercentile, observedFuturePercentil
     }
 }
 
-// Mocked version of fsolve using Newton-Raphson method
+// Solve equation(x) = 0 using the Newton-Raphson method
 function fsolve(equation, guess) {
-    let P = guess;
-    const tolerance = 1e-6;
+    let x = guess;
+    const tolerance = 1e-10;
     const maxIterations = 100;
     const delta = 1e-6;
     for (let i = 0; i < maxIterations; i++) {
-        let value = equation(P);
+        let value = equation(x);
 
         if (Math.abs(value) < tolerance) {
-            break;
+            return x;
         }
 
-        // Central difference for better derivative estimation
-        let derivative = (equation(P + delta) - equation(P - delta)) / (2 * delta);
+        let derivative = (equation(x + delta) - equation(x - delta)) / (2 * delta);
 
         if (derivative === 0) {
-            console.warn("Derivative is zero. Stopping iteration.");
-            break;
+            return null;
         }
 
-        P -= value / derivative;
-
-        // Clamp P between 0.0001 and 1
-        P = Math.max(0.0001, Math.min(P, 1));
+        x -= value / derivative;
     }
 
-    return P;
+    return null;
 }
 
 
