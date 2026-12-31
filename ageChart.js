@@ -319,7 +319,7 @@ function updateAgePrediction(inputData) {
     if (outOfRangeMsg !== "") {
         svg.append("text")
           .attr("x", 0) // Position message below x-axis
-          .attr("y", height + margin.bottom - 5) 
+          .attr("y", height + margin.bottom + 20)
           .attr("fill", "blue")
           .style("font-size", "14px")
           .text(`${translateText("age_chart.out_of_domain")} ${outOfRangeMsg}`);
